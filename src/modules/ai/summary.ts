@@ -9,6 +9,7 @@ import { pluginCache } from "../../utils/cache";
 import { escapeHtml } from "../../utils/html";
 import { t } from "../../utils/i18n";
 import {
+  ensureItemData,
   getItemMeta,
   getRegularItemForReader,
   isPaperItem,
@@ -356,6 +357,7 @@ export async function generateSummary(
   if (extracted.source === "abstract") {
     report(t("summary-abstract-only", "未找到 PDF 全文，将基于摘要生成"), 12);
   }
+  await ensureItemData(regular, ["creators", "tags"]);
   const meta = getItemMeta(regular);
   const language = resolveOutputLanguage(
     languageSetting,
@@ -390,6 +392,7 @@ export async function findSummaryNote(
   const tag = getSummaryTag();
   let ids: number[] = [];
   try {
+    await ensureItemData(regular, ["childItems"]);
     ids = regular.getNotes() || [];
   } catch (error) {
     log("getNotes failed:", errorToString(error));
@@ -398,6 +401,7 @@ export async function findSummaryNote(
   for (const id of ids) {
     const note = await Zotero.Items.getAsync(id);
     if (!note || !note.isNote() || note.deleted) continue;
+    await ensureItemData(note, ["tags"]);
     try {
       if (note.hasTag(tag)) return note;
     } catch {

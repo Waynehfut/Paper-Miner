@@ -4,6 +4,14 @@ import { createZToolkit } from "./utils/ztoolkit";
 import { installMainWindowStyles } from "./utils/styles";
 import { initPaperMiner, shutdownPaperMiner } from "./modules/plugin";
 import { onPreferencesLoad } from "./modules/preferences/pane";
+import {
+  installRatingTreeClickHandler,
+  removeRatingTreeClickHandler,
+} from "./modules/ui/ratingColumn";
+import {
+  ensureContextMenuForWindow,
+  unregisterContextMenuForWindow,
+} from "./modules/ui/contextMenu";
 import { log } from "./utils/log";
 
 async function onStartup() {
@@ -34,10 +42,32 @@ async function onMainWindowLoad(win: _ZoteroTypes.MainWindow): Promise<void> {
     `${addon.data.config.addonRef}-mainWindow.ftl`,
   );
   installMainWindowStyles(win);
+  installRatingTreeClickHandler(win);
+  ensureContextMenuForWindow(win);
 }
 
-async function onMainWindowUnload(_win: Window): Promise<void> {
-  // Styles are attached to the window document and disappear with it.
+async function onMainWindowUnload(win: Window): Promise<void> {
+  removeRatingTreeClickHandler(win);
+  unregisterContextMenuForWindow(win);
+}
+
+/**
+ * Zotero 11 calls this for every library view (including additional library
+ * tabs and windows whose view is created after onMainWindowLoad).
+ */
+async function onLibraryViewLoad({
+  window,
+}: {
+  window: _ZoteroTypes.MainWindow;
+  libraryView?: unknown;
+}): Promise<void> {
+  installMainWindowStyles(window);
+  installRatingTreeClickHandler(window);
+  ensureContextMenuForWindow(window);
+}
+
+async function onLibraryViewUnload(): Promise<void> {
+  // The item menu belongs to the window, so it stays until window unload.
 }
 
 async function onShutdown(): Promise<void> {
@@ -66,5 +96,7 @@ export default {
   onShutdown,
   onMainWindowLoad,
   onMainWindowUnload,
+  onLibraryViewLoad,
+  onLibraryViewUnload,
   onPrefsEvent,
 };

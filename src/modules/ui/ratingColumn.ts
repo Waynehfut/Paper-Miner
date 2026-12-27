@@ -10,6 +10,7 @@
 import { config } from "../../../package.json";
 import { htmlEl } from "../journal/dom";
 import { t } from "../../utils/i18n";
+import { ensureItemData } from "../../utils/item";
 import { errorToString, log } from "../../utils/log";
 import { toast } from "../../utils/ui";
 
@@ -62,6 +63,7 @@ export async function setRating(
   rating: number,
 ): Promise<number> {
   const value = Math.min(MAX_RATING, Math.max(0, Math.round(rating)));
+  await ensureItemData(item, ["tags", "itemData"]);
   const current = new Set((item.getTags?.() || []).map((tag) => tag.tag));
   for (const tag of RATING_TAGS) {
     if (current.has(tag)) item.removeTag(tag);
@@ -82,7 +84,7 @@ export async function setRating(
 
 async function setRatingByID(itemID: number, rating: number): Promise<void> {
   try {
-    const item = Zotero.Items.get(itemID);
+    const item = await Zotero.Items.getAsync(itemID);
     if (!item || !item.isRegularItem()) return;
     const next = getRating(item) === rating ? 0 : rating;
     await setRating(item, next);
@@ -170,7 +172,7 @@ function renderRatingCell(
   return cell;
 }
 
-let clickHandler: ((event: MouseEvent) => void) | null = null;
+const clickHandlers = new Map<Document, (event: MouseEvent) => void>();
 let lastHandledAt = 0;
 
 function findRatingTarget(
@@ -224,11 +226,13 @@ function findRatingTarget(
   return rating ? { itemID, rating } : null;
 }
 
-function installRatingTreeClickHandler(): void {
-  if (clickHandler) return;
-  const doc = Zotero.getMainWindow()?.document;
-  if (!doc) return;
-  clickHandler = (event: MouseEvent) => {
+/** Install the rating click delegate on one main-window document. */
+export function installRatingTreeClickHandler(
+  win: _ZoteroTypes.MainWindow | Window | null = Zotero.getMainWindow(),
+): void {
+  const doc = win?.document;
+  if (!doc || clickHandlers.has(doc)) return;
+  const handler = (event: MouseEvent) => {
     const target = findRatingTarget(doc, event);
     if (!target) return;
     event.preventDefault();
@@ -238,20 +242,34 @@ function installRatingTreeClickHandler(): void {
     lastHandledAt = now;
     void setRatingByID(target.itemID, target.rating);
   };
-  doc.addEventListener("mousedown", clickHandler, true);
-  doc.addEventListener("click", clickHandler, true);
+  doc.addEventListener("mousedown", handler, true);
+  doc.addEventListener("click", handler, true);
+  clickHandlers.set(doc, handler);
 }
 
-function removeRatingTreeClickHandler(): void {
-  if (!clickHandler) return;
-  try {
-    const doc = Zotero.getMainWindow()?.document;
-    doc?.removeEventListener("mousedown", clickHandler, true);
-    doc?.removeEventListener("click", clickHandler, true);
-  } catch {
-    // ignore
+/** Remove the click delegate from one main window, or all windows. */
+export function removeRatingTreeClickHandler(
+  win?: _ZoteroTypes.MainWindow | Window | null,
+): void {
+  if (win) {
+    const doc = win.document;
+    const handler = doc ? clickHandlers.get(doc) : undefined;
+    if (doc && handler) {
+      doc.removeEventListener("mousedown", handler, true);
+      doc.removeEventListener("click", handler, true);
+      clickHandlers.delete(doc);
+    }
+    return;
   }
-  clickHandler = null;
+  for (const [doc, handler] of [...clickHandlers]) {
+    try {
+      doc.removeEventListener("mousedown", handler, true);
+      doc.removeEventListener("click", handler, true);
+    } catch {
+      // window already gone
+    }
+  }
+  clickHandlers.clear();
 }
 
 export function refreshRatingColumn(): void {
@@ -286,6 +304,10 @@ export async function registerRatingColumn(): Promise<void> {
       return;
     }
     registeredKey = key;
+    // Zotero 11 supports multiple main windows; each has its own item tree.
+    for (const win of Zotero.getMainWindows?.() || []) {
+      installRatingTreeClickHandler(win);
+    }
     installRatingTreeClickHandler();
   } catch (error) {
     log("registerRatingColumn failed:", errorToString(error));

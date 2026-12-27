@@ -93,8 +93,36 @@ export function getItemTitle(item: Zotero.Item | null | undefined): string {
   }
 }
 
+/**
+ * Zotero 11 lazily loads item data types (creators, tags, childItems, …).
+ * Load the requested types before calling synchronous accessors such as
+ * `getNotes()`, `getAttachments()` or `getTags()`.
+ */
+export async function ensureItemData(
+  item: Zotero.Item | null | undefined,
+  dataTypes: string[],
+): Promise<void> {
+  if (!item) return;
+  const loadDataType = (
+    item as unknown as { loadDataType?: (type: string) => Promise<void> }
+  ).loadDataType;
+  if (typeof loadDataType !== "function") return;
+  for (const dataType of dataTypes) {
+    try {
+      await loadDataType.call(item, dataType);
+    } catch {
+      // Older Zotero versions do not expose loadDataType; direct access works.
+    }
+  }
+}
+
 export function getItemMeta(item: Zotero.Item): PaperMeta {
-  const creators = item.getCreators?.() || [];
+  let creators: any[] = [];
+  try {
+    creators = item.getCreators?.() || [];
+  } catch {
+    creators = [];
+  }
   const authors = creators
     .filter((creator: any) => creator.creatorType === "author")
     .map((creator: any) =>
@@ -151,6 +179,7 @@ export async function findPDFAttachment(
     return item.attachmentContentType === "application/pdf" ? item : null;
   }
   if (!item.isRegularItem()) return null;
+  await ensureItemData(item, ["childItems"]);
   const ids = item.getAttachments?.() || [];
   let fallback: Zotero.Item | null = null;
   for (const id of ids) {

@@ -430,7 +430,9 @@ async function updateBanner(
     } catch {
       readerItemID = undefined;
     }
-    const attachment = readerItemID ? Zotero.Items.get(readerItemID) : null;
+    const attachment = readerItemID
+      ? await Zotero.Items.getAsync(readerItemID)
+      : null;
     const item = getRegularItemForReader(attachment);
     if (!item || !isPaperItem(item)) {
       discard();

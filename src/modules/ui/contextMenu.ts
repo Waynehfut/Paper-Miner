@@ -384,6 +384,25 @@ function installMenus(): boolean {
   return allInstalled;
 }
 
+/** Install the PaperMiner item menu in a specific main window (Zotero 11). */
+export function ensureContextMenuForWindow(win: Window): boolean {
+  try {
+    return ensureMenu(win.document);
+  } catch (error) {
+    log("install context menu for window failed:", errorToString(error));
+    return false;
+  }
+}
+
+/** Remove the PaperMiner item menu from a closing main window. */
+export function unregisterContextMenuForWindow(win: Window): void {
+  try {
+    teardownMenu(win.document);
+  } catch (error) {
+    log("remove context menu for window failed:", errorToString(error));
+  }
+}
+
 export function registerContextMenus(): void {
   try {
     const installed = installMenus();

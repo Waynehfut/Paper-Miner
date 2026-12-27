@@ -20,6 +20,7 @@ import {
 } from "../../utils/fs";
 import { t } from "../../utils/i18n";
 import {
+  ensureItemData,
   getItemMeta,
   getRegularItemForReader,
   isPaperItem,
@@ -495,6 +496,7 @@ export async function generatePpt(
   if (extracted.source === "abstract") {
     report(t("ppt-abstract-only", "未找到 PDF 全文，将基于摘要生成"), 10);
   }
+  await ensureItemData(regular, ["creators", "tags"]);
   const meta = getItemMeta(regular);
   const language = resolveOutputLanguage(
     options.language || String(getPref("pptLanguage") || "auto"),

@@ -40,10 +40,15 @@ async function startup({ id, version, resourceURI, rootURI }, reason) {
     };
   }
 
-  Services.scriptloader.loadSubScript(
-    `${rootURI}/content/scripts/__addonRef__.js`,
-    ctx,
-  );
+  const scriptURL = `${rootURI}/content/scripts/__addonRef__.js`;
+  if (typeof Services.scriptloader.loadSubScriptWithOptions === "function") {
+    Services.scriptloader.loadSubScriptWithOptions(scriptURL, {
+      target: ctx,
+      allowUnsafeURL: true,
+    });
+  } else {
+    Services.scriptloader.loadSubScript(scriptURL, ctx);
+  }
   await Zotero.__addonInstance__.hooks.onStartup();
 }
 
@@ -53,6 +58,20 @@ async function onMainWindowLoad({ window }, reason) {
 
 async function onMainWindowUnload({ window }, reason) {
   await Zotero.__addonInstance__?.hooks.onMainWindowUnload(window);
+}
+
+async function onLibraryViewLoad({ window, libraryView }, reason) {
+  await Zotero.__addonInstance__?.hooks.onLibraryViewLoad?.({
+    window,
+    libraryView,
+  });
+}
+
+async function onLibraryViewUnload({ window, libraryView }, reason) {
+  await Zotero.__addonInstance__?.hooks.onLibraryViewUnload?.({
+    window,
+    libraryView,
+  });
 }
 
 async function shutdown({ id, version, resourceURI, rootURI }, reason) {

@@ -14,6 +14,7 @@ import type { PaperContext, PaperMeta } from "../../types";
 import { errorToString, log } from "../../utils/log";
 import { getNumberPref, getPref } from "../../utils/prefs";
 import {
+  ensureItemData,
   findPDFAttachment,
   getItemMeta,
   getItemTitle,
@@ -292,6 +293,7 @@ export async function getPaperContext(
   if (!resolved.regular && !item?.isAttachment?.()) {
     throw new Error("请选择一个论文条目后再使用 AI 功能");
   }
+  await ensureItemData(resolved.regular, ["creators", "tags"]);
   const meta = buildMeta(resolved.regular, item);
   const result = await getPaperText(item);
 

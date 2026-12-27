@@ -677,7 +677,7 @@ export class ChatPanel {
       try {
         wasCollapsed = contextPane
           ? Boolean(contextPane.collapsed)
-          : pane.getAttribute("collapsed") === "true";
+          : pane.hasAttribute("collapsed");
       } catch {
         wasCollapsed = false;
       }
@@ -688,10 +688,13 @@ export class ChatPanel {
         if (contextPane) {
           contextPane.collapsed = false;
         } else {
-          pane.setAttribute("collapsed", "false");
+          // Zotero 11 treats collapsed as a boolean attribute: presence
+          // means collapsed regardless of its value, so "false" would keep
+          // the pane hidden.
+          pane.removeAttribute("collapsed");
           this.doc
             .getElementById("zotero-context-splitter")
-            ?.setAttribute("state", "");
+            ?.setAttribute("state", "open");
         }
       } catch (error) {
         log("failed to expand context pane:", error);
@@ -843,7 +846,7 @@ export class ChatPanel {
         if (contextPane) {
           contextPane.collapsed = true;
         } else {
-          pane.setAttribute("collapsed", "true");
+          pane.setAttribute("collapsed", "");
           this.doc
             .getElementById("zotero-context-splitter")
             ?.setAttribute("state", "collapsed");

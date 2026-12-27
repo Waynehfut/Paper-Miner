@@ -1,4 +1,3 @@
-/* eslint-disable mocha/no-setup-in-describe */
 import { assert } from "chai";
 import { getPref, setPref } from "../src/utils/prefs";
 import {
